@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dscpt's Local OCR Image Converter</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Tesseract.js OCR CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .drag-active {
+            border-color: #3b82f6 !important;
+            background-color: rgba(59, 130, 246, 0.08) !important;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="border-b border-slate-800 bg-slate-900/60 backdrop-blur sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="bg-blue-600 p-2 rounded-xl text-white shadow-lg shadow-blue-500/20">
+                    <i data-lucide="scan-text" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg tracking-tight">Dscpt's Local OCR Image Converter</h1>
+                    <p class="text-xs text-slate-400">Client-Side OCR &bull; Preprocessing &bull; 100% Private</p>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        
+        <!-- SECTION 1: Top Compact Upload Banner -->
+        <section>
+            <div id="drop-zone" class="border-2 border-dashed border-slate-700 bg-slate-900/40 hover:border-blue-500/60 transition-all rounded-2xl p-6 text-center cursor-pointer relative group flex flex-col sm:flex-row items-center justify-between gap-4">
+                <input type="file" id="file-input" class="absolute inset-0 opacity-0 cursor-pointer w-full h-full z-10" accept="image/*">
+                
+                <div class="flex items-center space-x-4">
+                    <div class="bg-blue-600/10 border border-blue-500/20 p-3 rounded-xl text-blue-400 group-hover:scale-105 transition-transform">
+                        <i data-lucide="upload-cloud" class="w-6 h-6"></i>
+                    </div>
+                    <div class="text-left">
+                        <h3 class="font-semibold text-slate-200 text-sm">Drag & Drop your image here, or click to browse</h3>
+                        <p class="text-xs text-slate-400 flex items-center mt-0.5">
+                            <i data-lucide="clipboard" class="w-3 h-3 mr-1 text-blue-400"></i>
+                            You can also <kbd class="bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded mx-1 font-mono text-[10px] border border-slate-700">Ctrl+V</kbd> paste an image anywhere
+                        </p>
+                    </div>
+                </div>
+
+                <div class="z-20">
+                    <span class="inline-flex items-center text-xs font-medium bg-slate-800 text-slate-300 px-3 py-1.5 rounded-xl border border-slate-700 shadow-sm group-hover:bg-blue-600 group-hover:text-white transition-colors">
+                        <i data-lucide="folder-open" class="w-3.5 h-3.5 mr-1.5"></i>
+                        Browse Image
+                    </span>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 2: Middle Row - Preview & Processing Options (Side-by-Side Grid) -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            
+            <!-- Left: Loaded Document / Image Preview (6 cols) -->
+            <div class="lg:col-span-6 bg-slate-900/60 border border-slate-800 rounded-2xl p-6 flex flex-col space-y-4">
+                <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+                    <div class="flex items-center space-x-2">
+                        <i data-lucide="image" class="w-5 h-5 text-blue-400"></i>
+                        <h2 class="font-semibold text-slate-200">Loaded Document</h2>
+                    </div>
+
+                    <!-- Original / Processed State Toggle (Hidden if no image) -->
+                    <div id="preview-toggle-wrapper" class="hidden items-center space-x-3">
+                        <div class="bg-slate-950 p-1 rounded-xl flex text-xs border border-slate-800">
+                            <button id="btn-view-original" class="px-3 py-1 rounded-lg bg-blue-600 text-white font-medium transition-colors">Original</button>
+                            <button id="btn-view-processed" class="px-3 py-1 rounded-lg text-slate-400 hover:text-white transition-colors">Processed</button>
+                        </div>
+                        <button id="remove-img-btn" class="text-xs text-rose-400 hover:text-rose-300 flex items-center bg-rose-500/10 px-2.5 py-1.5 rounded-xl border border-rose-500/20 transition-colors">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5 mr-1"></i> Remove
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Preview Box -->
+                <div id="preview-placeholder" class="bg-slate-950 border border-slate-800/80 rounded-xl h-[280px] flex flex-col items-center justify-center text-slate-500 text-center p-6">
+                    <i data-lucide="file-question" class="w-10 h-10 mb-2 opacity-40"></i>
+                    <p class="text-xs">No image loaded yet.</p>
+                    <p class="text-[11px] text-slate-600 mt-1">Upload or paste an image above to view and process.</p>
+                </div>
+
+                <div id="preview-container" class="hidden relative bg-slate-950 rounded-xl overflow-hidden border border-slate-800 flex items-center justify-center h-[280px]">
+                    <img id="image-preview" src="" alt="Preview" class="object-contain h-[270px] w-full p-2">
+                </div>
+
+                <div id="image-info" class="text-xs text-slate-400 flex justify-between px-1 hidden">
+                    <span>Filename: <span id="info-name" class="text-slate-200 font-medium"></span></span>
+                    <span>Size: <span id="info-size" class="text-slate-200 font-medium"></span></span>
+                </div>
+            </div>
+
+            <!-- Right: Processing Options & Settings (6 cols) -->
+            <div class="lg:col-span-6 bg-slate-900/60 border border-slate-800 rounded-2xl p-6 flex flex-col space-y-5">
+                <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+                    <div class="flex items-center space-x-2">
+                        <i data-lucide="sliders" class="w-5 h-5 text-blue-400"></i>
+                        <h2 class="font-semibold text-slate-200">OCR & Preprocessing Options</h2>
+                    </div>
+                    <span class="text-xs text-blue-400 bg-blue-500/10 px-2.5 py-1 rounded-lg border border-blue-500/20">Accuracy Tuning</span>
+                </div>
+
+                <!-- Language & Layout Mode Grid -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <!-- Language Selection -->
+                    <div class="space-y-1.5">
+                        <label for="lang-select" class="text-xs font-medium text-slate-300 block">OCR Language</label>
+                        <select id="lang-select" class="w-full bg-slate-800 border border-slate-700 text-slate-200 text-sm rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="eng">English</option>
+                            <option value="fra">French</option>
+                            <option value="deu">German</option>
+                            <option value="spa">Spanish</option>
+                            <option value="ita">Italian</option>
+                            <option value="por">Portuguese</option>
+                            <option value="nld">Dutch</option>
+                            <option value="rus">Russian</option>
+                            <option value="jpn">Japanese</option>
+                            <option value="chi_sim">Chinese (Simplified)</option>
+                        </select>
+                    </div>
+
+                    <!-- Page Segmentation Mode (PSM) -->
+                    <div class="space-y-1.5">
+                        <label for="psm-select" class="text-xs font-medium text-slate-300 block">Layout Mode (PSM)</label>
+                        <select id="psm-select" class="w-full bg-slate-800 border border-slate-700 text-slate-200 text-sm rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="11" selected>Sparse Text / Diagrams (PSM 11)</option>
+                            <option value="3">Fully Automatic (PSM 3)</option>
+                            <option value="6">Single Uniform Block (PSM 6)</option>
+                            <option value="4">Single Column (PSM 4)</option>
+                            <option value="7">Single Text Line (PSM 7)</option>
+                            <option value="8">Single Word (PSM 8)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Preprocessing Checkboxes -->
+                <div class="space-y-2.5 pt-1">
+                    <label class="text-xs font-medium text-slate-300 block">Image Enhancements (Recommended for Diagrams):</label>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <label class="flex items-center space-x-2.5 text-xs text-slate-300 bg-slate-800/50 p-2.5 rounded-xl border border-slate-700/50 cursor-pointer hover:bg-slate-800 transition-colors">
+                            <input type="checkbox" id="pre-grayscale" checked class="rounded bg-slate-900 border-slate-700 text-blue-600 focus:ring-blue-500 w-4 h-4">
+                            <span>Grayscale</span>
+                        </label>
+                        <label class="flex items-center space-x-2.5 text-xs text-slate-300 bg-slate-800/50 p-2.5 rounded-xl border border-slate-700/50 cursor-pointer hover:bg-slate-800 transition-colors">
+                            <input type="checkbox" id="pre-contrast" checked class="rounded bg-slate-900 border-slate-700 text-blue-600 focus:ring-blue-500 w-4 h-4">
+                            <span>High Contrast</span>
+                        </label>
+                        <label class="flex items-center space-x-2.5 text-xs text-slate-300 bg-slate-800/50 p-2.5 rounded-xl border border-slate-700/50 cursor-pointer hover:bg-slate-800 transition-colors">
+                            <input type="checkbox" id="pre-scale" checked class="rounded bg-slate-900 border-slate-700 text-blue-600 focus:ring-blue-500 w-4 h-4">
+                            <span>Upscale (2x)</span>
+                        </label>
+                        <label class="flex items-center space-x-2.5 text-xs text-slate-300 bg-slate-800/50 p-2.5 rounded-xl border border-slate-700/50 cursor-pointer hover:bg-slate-800 transition-colors">
+                            <input type="checkbox" id="pre-binarize" class="rounded bg-slate-900 border-slate-700 text-blue-600 focus:ring-blue-500 w-4 h-4">
+                            <span>B&W Threshold</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Run OCR Button -->
+                <button id="run-ocr-btn" disabled class="w-full bg-blue-600 hover:bg-blue-500 disabled:bg-slate-800 disabled:text-slate-500 text-white font-medium py-3 px-4 rounded-xl transition-all flex items-center justify-center space-x-2 shadow-lg shadow-blue-600/20 disabled:shadow-none cursor-pointer disabled:cursor-not-allowed mt-2">
+                    <i data-lucide="sparkles" class="w-4 h-4"></i>
+                    <span id="ocr-btn-text">Extract Text (OCR)</span>
+                </button>
+            </div>
+
+        </section>
+
+        <!-- SECTION 3: Bottom Output Section -->
+        <section>
+            <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 flex flex-col min-h-[460px]">
+                
+                <!-- Output Header & Actions -->
+                <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-800">
+                    <div class="flex items-center space-x-2">
+                        <i data-lucide="file-text" class="w-5 h-5 text-blue-400"></i>
+                        <h2 class="font-semibold text-slate-200">Extracted Document / Text Output</h2>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="flex items-center space-x-2">
+                        <button id="copy-btn" disabled class="bg-slate-800 hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed text-slate-200 text-xs font-medium px-3.5 py-2 rounded-xl transition-all flex items-center space-x-1.5 border border-slate-700">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                            <span id="copy-text-label">Copy Text</span>
+                        </button>
+                        
+                        <div class="relative group">
+                            <button id="download-dropdown-btn" disabled class="bg-blue-600 hover:bg-blue-500 disabled:bg-slate-800 disabled:text-slate-500 disabled:border-slate-800 disabled:shadow-none text-white text-xs font-medium px-4 py-2 rounded-xl transition-all flex items-center space-x-1.5 shadow-md shadow-blue-600/20">
+                                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                                <span>Download</span>
+                                <i data-lucide="chevron-down" class="w-3 h-3 ml-0.5"></i>
+                            </button>
+                            <!-- Dropdown menu -->
+                            <div id="download-menu" class="hidden absolute right-0 mt-2 w-44 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl overflow-hidden z-20">
+                                <button onclick="downloadOutput('txt')" class="w-full text-left px-4 py-2.5 text-xs text-slate-300 hover:bg-slate-800 hover:text-white flex items-center space-x-2">
+                                    <i data-lucide="file" class="w-3.5 h-3.5 text-slate-400"></i>
+                                    <span>Plain Text (.txt)</span>
+                                </button>
+                                <button onclick="downloadOutput('md')" class="w-full text-left px-4 py-2.5 text-xs text-slate-300 hover:bg-slate-800 hover:text-white flex items-center space-x-2">
+                                    <i data-lucide="file-code" class="w-3.5 h-3.5 text-blue-400"></i>
+                                    <span>Markdown (.md)</span>
+                                </button>
+                                <button onclick="downloadOutput('html')" class="w-full text-left px-4 py-2.5 text-xs text-slate-300 hover:bg-slate-800 hover:text-white flex items-center space-x-2">
+                                    <i data-lucide="globe" class="w-3.5 h-3.5 text-emerald-400"></i>
+                                    <span>HTML Document (.html)</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Progress Bar Container (Hidden by default) -->
+                <div id="progress-container" class="my-6 hidden bg-slate-950 p-5 rounded-xl border border-slate-800 space-y-3">
+                    <div class="flex justify-between text-xs">
+                        <span id="status-text" class="text-slate-300 font-medium">Initializing OCR engine...</span>
+                        <span id="progress-percent" class="text-blue-400 font-mono font-semibold">0%</span>
+                    </div>
+                    <div class="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+                        <div id="progress-bar" class="bg-blue-600 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <!-- Textarea / Output Viewer -->
+                <div class="flex-1 mt-4 flex flex-col relative">
+                    <textarea id="output-text" placeholder="Extracted text will appear here once you upload an image and click 'Extract Text (OCR)'..." class="w-full min-h-[300px] flex-1 bg-slate-950 border border-slate-800 rounded-xl p-4 text-slate-200 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500 resize-y leading-relaxed" spellcheck="false"></textarea>
+                </div>
+
+                <!-- Stats Footer -->
+                <div class="mt-4 pt-3 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
+                    <div class="flex items-center space-x-4">
+                        <span>Words: <strong id="word-count" class="text-slate-200">0</strong></span>
+                        <span>Characters: <strong id="char-count" class="text-slate-200">0</strong></span>
+                    </div>
+                    <button id="clear-output-btn" class="hover:text-rose-400 transition-colors flex items-center space-x-1">
+                        <i data-lucide="rotate-ccw" class="w-3 h-3"></i>
+                        <span>Clear Output</span>
+                    </button>
+                </div>
+
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-800 py-6 text-center text-xs text-slate-500">
+        <p>Dscpt's Local OCR Image Converter &bull; Client-Side Tesseract.js &bull; No data uploaded to servers.</p>
+    </footer>
+
+    <!-- JavaScript Logic -->
+    <script>
+        // Initialize Lucide icons
+        lucide.createIcons();
+
+        let currentImageFile = null;
+        let originalImageUrl = null;
+        let processedImageUrl = null;
+        let showingProcessed = false;
+
+        const dropZone = document.getElementById('drop-zone');
+        const fileInput = document.getElementById('file-input');
+        
+        const previewPlaceholder = document.getElementById('preview-placeholder');
+        const previewContainer = document.getElementById('preview-container');
+        const previewToggleWrapper = document.getElementById('preview-toggle-wrapper');
+        const imagePreview = document.getElementById('image-preview');
+        const imageInfo = document.getElementById('image-info');
+        const infoName = document.getElementById('info-name');
+        const infoSize = document.getElementById('info-size');
+        const removeImgBtn = document.getElementById('remove-img-btn');
+
+        const runOcrBtn = document.getElementById('run-ocr-btn');
+        const ocrBtnText = document.getElementById('ocr-btn-text');
+        const langSelect = document.getElementById('lang-select');
+        const psmSelect = document.getElementById('psm-select');
+        
+        const preGrayscale = document.getElementById('pre-grayscale');
+        const preContrast = document.getElementById('pre-contrast');
+        const preScale = document.getElementById('pre-scale');
+        const preBinarize = document.getElementById('pre-binarize');
+
+        const btnViewOriginal = document.getElementById('btn-view-original');
+        const btnViewProcessed = document.getElementById('btn-view-processed');
+
+        const outputText = document.getElementById('output-text');
+        const copyBtn = document.getElementById('copy-btn');
+        const copyTextLabel = document.getElementById('copy-text-label');
+        const downloadDropdownBtn = document.getElementById('download-dropdown-btn');
+        const downloadMenu = document.getElementById('download-menu');
+        const progressContainer = document.getElementById('progress-container');
+        const progressBar = document.getElementById('progress-bar');
+        const progressPercent = document.getElementById('progress-percent');
+        const statusText = document.getElementById('status-text');
+        const wordCount = document.getElementById('word-count');
+        const charCount = document.getElementById('char-count');
+        const clearOutputBtn = document.getElementById('clear-output-btn');
+
+        // Drag and Drop Events
+        ['dragenter', 'dragover'].forEach(eventName => {
+            dropZone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                dropZone.classList.add('drag-active');
+            }, false);
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            dropZone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                dropZone.classList.remove('drag-active');
+            }, false);
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            const dt = e.dataTransfer;
+            const files = dt.files;
+            if (files && files.length > 0) {
+                handleFile(files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files && e.target.files.length > 0) {
+                handleFile(e.target.files[0]);
+            }
+        });
+
+        // Global Paste Support
+        window.addEventListener('paste', (e) => {
+            const items = (e.clipboardData || e.originalEvent.clipboardData).items;
+            for (let i = 0; i < items.length; i++) {
+                if (items[i].type.indexOf('image') !== -1) {
+                    const blob = items[i].getAsFile();
+                    const file = new File([blob], "pasted-image-" + Date.now() + ".png", { type: blob.type });
+                    handleFile(file);
+                    break;
+                }
+            }
+        });
+
+        function formatBytes(bytes, decimals = 2) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const dm = decimals < 0 ? 0 : decimals;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
+        }
+
+        function handleFile(file) {
+            if (!file.type.startsWith('image/')) {
+                alert('Please upload a valid image file (PNG, JPG, WEBP, etc.).');
+                return;
+            }
+
+            currentImageFile = file;
+            if (originalImageUrl) URL.revokeObjectURL(originalImageUrl);
+            originalImageUrl = URL.createObjectURL(file);
+
+            imagePreview.src = originalImageUrl;
+            infoName.textContent = file.name;
+            infoSize.textContent = formatBytes(file.size);
+
+            previewPlaceholder.classList.add('hidden');
+            previewContainer.classList.remove('hidden');
+            previewToggleWrapper.classList.remove('hidden');
+            previewToggleWrapper.classList.add('flex');
+            imageInfo.classList.remove('hidden');
+            imageInfo.classList.add('flex');
+            
+            runOcrBtn.removeAttribute('disabled');
+            showingProcessed = false;
+            updatePreviewToggleUI();
+
+            // Generate processed preview in background
+            generatePreprocessedImage();
+        }
+
+        // Re-generate processed image when settings change
+        [preGrayscale, preContrast, preScale, preBinarize].forEach(el => {
+            el.addEventListener('change', () => {
+                if (currentImageFile) generatePreprocessedImage();
+            });
+        });
+
+        btnViewOriginal.addEventListener('click', () => {
+            showingProcessed = false;
+            imagePreview.src = originalImageUrl;
+            updatePreviewToggleUI();
+        });
+
+        btnViewProcessed.addEventListener('click', () => {
+            showingProcessed = true;
+            if (processedImageUrl) {
+                imagePreview.src = processedImageUrl;
+            }
+            updatePreviewToggleUI();
+        });
+
+        function updatePreviewToggleUI() {
+            if (!showingProcessed) {
+                btnViewOriginal.className = "px-3 py-1 rounded-lg bg-blue-600 text-white font-medium transition-colors";
+                btnViewProcessed.className = "px-3 py-1 rounded-lg text-slate-400 hover:text-white transition-colors";
+            } else {
+                btnViewProcessed.className = "px-3 py-1 rounded-lg bg-blue-600 text-white font-medium transition-colors";
+                btnViewOriginal.className = "px-3 py-1 rounded-lg text-slate-400 hover:text-white transition-colors";
+            }
+        }
+
+        // Image Preprocessing Pipeline using HTML5 Canvas
+        async function generatePreprocessedImage() {
+            if (!currentImageFile) return null;
+
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    let width = img.width;
+                    let height = img.height;
+
+                    // 1. Upscale factor (2x)
+                    const scaleFactor = preScale.checked ? 2 : 1;
+                    width *= scaleFactor;
+                    height *= scaleFactor;
+
+                    canvas.width = width;
+                    canvas.height = height;
+                    const ctx = canvas.getContext('2d');
+
+                    // Draw image
+                    ctx.imageSmoothingEnabled = true;
+                    ctx.imageSmoothingQuality = 'high';
+                    ctx.drawImage(img, 0, 0, width, height);
+
+                    let imgData = ctx.getImageData(0, 0, width, height);
+                    let data = imgData.data;
+
+                    const doGrayscale = preGrayscale.checked;
+                    const doContrast = preContrast.checked;
+                    const doBinarize = preBinarize.checked;
+
+                    // 2. Grayscale & Contrast & Binarization
+                    if (doGrayscale || doContrast || doBinarize) {
+                        for (let i = 0; i < data.length; i += 4) {
+                            let r = data[i];
+                            let g = data[i+1];
+                            let b = data[i+2];
+
+                            // Grayscale luminance
+                            let v = 0.299 * r + 0.587 * g + 0.114 * b;
+
+                            if (doContrast) {
+                                v = (v - 128) * 1.5 + 128;
+                                v = Math.max(0, Math.min(255, v));
+                            }
+
+                            if (doBinarize) {
+                                v = v > 150 ? 255 : 0;
+                            }
+
+                            data[i] = v;
+                            data[i+1] = v;
+                            data[i+2] = v;
+                        }
+                        ctx.putImageData(imgData, 0, 0);
+                    }
+
+                    canvas.toBlob((blob) => {
+                        if (processedImageUrl) URL.revokeObjectURL(processedImageUrl);
+                        processedImageUrl = URL.createObjectURL(blob);
+                        if (showingProcessed) {
+                            imagePreview.src = processedImageUrl;
+                        }
+                        resolve(blob);
+                    }, 'image/png');
+                };
+                img.src = originalImageUrl;
+            });
+        }
+
+        removeImgBtn.addEventListener('click', () => {
+            currentImageFile = null;
+            if (originalImageUrl) URL.revokeObjectURL(originalImageUrl);
+            if (processedImageUrl) URL.revokeObjectURL(processedImageUrl);
+            originalImageUrl = null;
+            processedImageUrl = null;
+            imagePreview.src = '';
+            fileInput.value = '';
+            
+            previewPlaceholder.classList.remove('hidden');
+            previewContainer.classList.add('hidden');
+            previewToggleWrapper.classList.remove('flex');
+            previewToggleWrapper.classList.add('hidden');
+            imageInfo.classList.remove('flex');
+            imageInfo.classList.add('hidden');
+
+            runOcrBtn.setAttribute('disabled', 'true');
+        });
+
+        // Update statistics on text change
+        outputText.addEventListener('input', updateStats);
+
+        function updateStats() {
+            const text = outputText.value;
+            charCount.textContent = text.length;
+            const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+            wordCount.textContent = words;
+
+            if (text.trim().length > 0) {
+                copyBtn.removeAttribute('disabled');
+                downloadDropdownBtn.removeAttribute('disabled');
+            } else {
+                copyBtn.setAttribute('disabled', 'true');
+                downloadDropdownBtn.setAttribute('disabled', 'true');
+                downloadMenu.classList.add('hidden');
+            }
+        }
+
+        // Run OCR with Tesseract.js & Enhanced Preprocessing
+        runOcrBtn.addEventListener('click', async () => {
+            if (!currentImageFile) return;
+
+            const selectedLang = langSelect.value;
+            const selectedPsm = parseInt(psmSelect.value, 10);
+            
+            // Disable UI during processing
+            runOcrBtn.setAttribute('disabled', 'true');
+            fileInput.setAttribute('disabled', 'true');
+            progressContainer.classList.remove('hidden');
+            outputText.value = '';
+            updateStats();
+
+            try {
+                statusText.textContent = "Preprocessing image...";
+                progressBar.style.width = "10%";
+                progressPercent.textContent = "10%";
+
+                const processedBlob = await generatePreprocessedImage();
+
+                const worker = await Tesseract.createWorker(selectedLang, 1, {
+                    logger: m => {
+                        if (m.status) {
+                            statusText.textContent = m.status.charAt(0).toUpperCase() + m.status.slice(1) + '...';
+                        }
+                        if (m.progress !== undefined) {
+                            const percent = Math.round(20 + m.progress * 80);
+                            progressPercent.textContent = percent + '%';
+                            progressBar.style.width = percent + '%';
+                        }
+                    }
+                });
+
+                await worker.setParameters({
+                    tessedit_pageseg_mode: selectedPsm,
+                });
+
+                const { data: { text } } = await worker.recognize(processedBlob || currentImageFile);
+                await worker.terminate();
+
+                outputText.value = text.trim();
+                updateStats();
+                progressContainer.classList.add('hidden');
+            } catch (err) {
+                console.error(err);
+                alert('OCR Error: ' + err.message);
+                progressContainer.classList.add('hidden');
+            } finally {
+                runOcrBtn.removeAttribute('disabled');
+                fileInput.removeAttribute('disabled');
+            }
+        });
+
+        // Copy button
+        copyBtn.addEventListener('click', () => {
+            const text = outputText.value;
+            if (!text) return;
+            navigator.clipboard.writeText(text).then(() => {
+                copyTextLabel.textContent = 'Copied!';
+                copyBtn.classList.add('border-emerald-500', 'text-emerald-400');
+                setTimeout(() => {
+                    copyTextLabel.textContent = 'Copy Text';
+                    copyBtn.classList.remove('border-emerald-500', 'text-emerald-400');
+                }, 2000);
+            });
+        });
+
+        // Download dropdown toggle
+        downloadDropdownBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            downloadMenu.classList.toggle('hidden');
+        });
+
+        window.addEventListener('click', () => {
+            downloadMenu.classList.add('hidden');
+        });
+
+        // Download output in various formats
+        function downloadOutput(format) {
+            const text = outputText.value;
+            if (!text) return;
+
+            let filename = 'ocr-document-' + Date.now();
+            let mimeType = 'text/plain';
+            let content = text;
+
+            if (format === 'txt') {
+                filename += '.txt';
+                mimeType = 'text/plain';
+            } else if (format === 'md') {
+                filename += '.md';
+                mimeType = 'text/markdown';
+                content = `# OCR Extracted Document\n\n${text}`;
+            } else if (format === 'html') {
+                filename += '.html';
+                mimeType = 'text/html';
+                content = `<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>OCR Output Document</title>
+    <style>
+        body { font-family: sans-serif; max-width: 800px; margin: 40px auto; padding: 0 20px; line-height: 1.6; color: #333; }
+        pre { background: #f4f4f4; padding: 20px; border-radius: 8px; white-space: pre-wrap; word-wrap: break-word; }
+    </style>
+</head>
+<body>
+    <h1>OCR Extracted Document</h1>
+    <hr>
+    <pre>${escapeHtml(text)}</pre>
+</body>
+</html>`;
+            }
+
+            const blob = new Blob([content], { type: mimeType });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            downloadMenu.classList.add('hidden');
+        }
+
+        function escapeHtml(str) {
+            return str.replace(/&/g, '&amp;')
+                      .replace(/</g, '&lt;')
+                      .replace(/>/g, '&gt;')
+                      .replace(/"/g, '&quot;')
+                      .replace(/'/g, '&#039;');
+        }
+
+        clearOutputBtn.addEventListener('click', () => {
+            if (confirm('Clear extracted text?')) {
+                outputText.value = '';
+                updateStats();
+            }
+        });
+    </script>
+</body>
+</html>

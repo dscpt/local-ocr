@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Technical Overview - Dscpt's Local OCR Image Converter</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Mermaid.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <script>
+        mermaid.initialize({ startOnLoad: true, theme: 'dark' });
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen p-6 lg:p-12">
+
+    <div class="max-w-5xl mx-auto space-y-10">
+        
+        <!-- Header -->
+        <header class="border-b border-slate-800 pb-6 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="bg-blue-600 p-2.5 rounded-xl text-white shadow-lg shadow-blue-500/20">
+                    <i data-lucide="cpu" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="text-2xl font-bold tracking-tight">Technical Overview</h1>
+                    <p class="text-sm text-slate-400">Dscpt's Local OCR Image Converter &bull; Architecture &amp; Data Flow</p>
+                </div>
+            </div>
+            <a href="README.md" class="text-xs bg-slate-900 border border-slate-700 px-3.5 py-2 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800 transition-colors">
+                &larr; Back to README
+            </a>
+        </header>
+
+        <!-- Section 1: Architecture Summary -->
+        <section class="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 space-y-4">
+            <div class="flex items-center space-x-2 text-blue-400">
+                <i data-lucide="layers" class="w-5 h-5"></i>
+                <h2 class="text-lg font-semibold text-slate-200">System Architecture</h2>
+            </div>
+            <p class="text-sm text-slate-300 leading-relaxed">
+                The application is built as a zero-dependency, self-contained Single Page Application (SPA) residing entirely in <code class="bg-slate-950 px-2 py-0.5 rounded text-blue-300 font-mono text-xs">ocr-converter.html</code>. It leverages modern browser APIs (HTML5 File API, Clipboard API, Canvas API) combined with WebAssembly-powered OCR via **Tesseract.js**.
+            </p>
+        </section>
+
+        <!-- Section 2: Data Flow Diagram (Mermaid) -->
+        <section class="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 space-y-4">
+            <div class="flex items-center space-x-2 text-blue-400">
+                <i data-lucide="git-commit" class="w-5 h-5"></i>
+                <h2 class="text-lg font-semibold text-slate-200">Application Data Flow</h2>
+            </div>
+            <p class="text-sm text-slate-300">
+                The lifecycle from image ingestion to OCR export follows a strict client-side pipeline:
+            </p>
+            
+            <div class="bg-slate-950 p-6 rounded-xl border border-slate-800 overflow-x-auto flex justify-center">
+                <pre class="mermaid">
+                    graph TD
+                        A[User Action: Drag/Drop, Browse, or Ctrl+V Paste] -->|Image File Ingested| B[Preview & State Manager]
+                        B -->|User Toggles Original/Processed| C[HTML5 Canvas Preprocessing Pipeline]
+                        C -->|Upscale 2x, Grayscale, Contrast, Binarize| D[Processed Image Blob]
+                        D -->|User Clicks Extract Text| E[Tesseract.js WebAssembly Worker]
+                        E -->|Applies PSM Layout Mode &amp; Language| F[OCR Recognition Engine]
+                        F -->|Extracted Plain Text| G[Interactive Output Textarea]
+                        G -->|Word &amp; Character Stats| H[Export Options: Copy, .txt, .md, .html]
+                </pre>
+            </div>
+        </section>
+
+        <!-- Section 3: Key Components & Modules -->
+        <section class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            
+            <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 space-y-3">
+                <div class="flex items-center space-x-2 text-blue-400">
+                    <i data-lucide="image" class="w-5 h-5"></i>
+                    <h3 class="font-semibold text-slate-200">Preprocessing Pipeline</h3>
+                </div>
+                <p class="text-xs text-slate-400 leading-relaxed">
+                    To maximize OCR accuracy on flowcharts and diagrams, images pass through an HTML5 canvas manipulation step:
+                </p>
+                <ul class="text-xs text-slate-300 space-y-1.5 list-disc list-inside">
+                    <li><strong class="text-slate-200">Upscaling (2x):</strong> Increases pixel density for small text boxes.</li>
+                    <li><strong class="text-slate-200">Grayscale:</strong> Eliminates chromatic noise.</li>
+                    <li><strong class="text-slate-200">High Contrast:</strong> Sharpens text against backgrounds.</li>
+                    <li><strong class="text-slate-200">B&amp;W Thresholding:</strong> Binarizes pixels for clean OCR reads.</li>
+                </ul>
+            </div>
+
+            <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-6 space-y-3">
+                <div class="flex items-center space-x-2 text-emerald-400">
+                    <i data-lucide="cpu" class="w-5 h-5"></i>
+                    <h3 class="font-semibold text-slate-200">Tesseract.js Integration</h3>
+                </div>
+                <p class="text-xs text-slate-400 leading-relaxed">
+                    Tesseract runs inside a WebAssembly worker spawned on-demand:
+                </p>
+                <ul class="text-xs text-slate-300 space-y-1.5 list-disc list-inside">
+                    <li><strong class="text-slate-200">Page Segmentation Mode (PSM):</strong> Configurable via dropdown (e.g., PSM 11 for sparse text/diagrams).</li>
+                    <li><strong class="text-slate-200">Progress Reporting:</strong> Real-time logging maps initialization and progress to the UI progress bar.</li>
+                    <li><strong class="text-slate-200">Memory Management:</strong> Workers are explicitly terminated (<code class="font-mono text-blue-300">worker.terminate()</code>) after each run.</li>
+                </ul>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="max-w-5xl mx-auto mt-12 pt-6 border-t border-slate-800 text-center text-xs text-slate-500">
+        <p>Dscpt's Local OCR Image Converter &bull; Technical Overview &bull; Self-Contained Web Architecture</p>
+    </footer>
+
+    <script>
+        lucide.createIcons();
+    </script>
+</body>
+</html>
